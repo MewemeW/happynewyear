@@ -17,7 +17,7 @@ export function show(canvas,paint,play,reduced){
   const bursts=[], lanterns=[]
   let time=0, next=.46, step=2, mode=intensity(1)
   const unit=Math.min(h*.18,w*.16)
-  function fire(x,y,color,size=1,age=-.73,seed=Math.random()*1e7){
+  function fire(x,y,color,size=1,age=-.73,seed=Math.random()*1e7,heart=false){
     const rng=random(seed)
     const rays=[]
     for(let ring=0;ring<3;ring++) {
@@ -30,7 +30,18 @@ export function show(canvas,paint,play,reduced){
           shade:rng()<.2?2:ring%2, phase:rng()*10})
       }
     }
-    bursts.push({x:Math.round(x*w),y:Math.round(y*h),r:size*unit,color:colors[color],rays,
+    if(heart){
+      rays.length=0
+      // Parametric heart outline with a second ring of gold embers.
+      for(let k=0;k<196;k++){
+        const a=k*Math.PI/98
+        const speed=k%2?1:.92
+        const vx=Math.sin(a)**3*speed
+        const vy=-(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a)+3)/17*speed
+        rays.push({vx,vy,life:2.15+rng()*.8,shade:k%3?1:2,phase:rng()*8})
+      }
+    }
+    bursts.push({heart,x:Math.round(x*w),y:Math.round(y*h),r:size*unit,color:colors[color],rays,
       start:time-age,played:age>=0})
     if(bursts.length>26)bursts.shift()
   }
@@ -90,7 +101,8 @@ export function show(canvas,paint,play,reduced){
     }
     if(age<.4)spark(c,x,y,Math.round(4*(1-age/.4)),color[2])
     const length=1-Math.exp(-age*2.08)
-    const gravity=.085*r*age*age
+    const gravityFactor=b.heart?.019:.085
+    const gravity=gravityFactor*r*age*age
     c.globalCompositeOperation='lighter'
     for(const ray of rays){
       const {vx,vy,life,shade,phase}=ray
@@ -100,11 +112,11 @@ export function show(canvas,paint,play,reduced){
       const headY=Math.round(y+vy*r*length+gravity)
       const flicker=Math.sin(age*14+phase)
       // Broken trails follow the same decelerating arc as the hot tip.
-      for(let i=1;i<=11;i++){
+      for(let i=1;i<=(b.heart?3:11);i++){
         const old=age*(1-.066*i)
         const l=1-Math.exp(-old*2.08)
         if((i+Math.floor(phase))%4===0 || (i>6 && flicker<0))continue
-        const px=Math.round(x+vx*r*l),py=Math.round(y+vy*r*l+.085*r*old*old)
+        const px=Math.round(x+vx*r*l),py=Math.round(y+vy*r*l+gravityFactor*r*old*old)
         c.fillStyle=color[i<5?1:0]
         c.globalAlpha=a*(1-i/12)*(.91+.08*flicker)
         c.fillRect(px,py,i<4&&age<1.16?2:1,1)
@@ -170,6 +182,19 @@ export function show(canvas,paint,play,reduced){
       if(reduced){
         until=time+3.9
         if(!request)request=requestAnimationFrame(frame)
+      }
+    },
+    finale(){
+      bursts.length=0
+      next=time+5.65
+      for(let row=0;row<3;row++){
+        const delay=row*1.8
+        fire(.5,.35,[0,1,0][row],portrait?2.18:1.47,-delay,2027+row,true)
+        for(let i=0;i<3;i++){
+          const x=.095+.09*i, y=portrait?(i===1?.13:.56):.49-.145*i
+          for(const side of [x,1-x])
+            fire(side,y,(i+2*row+1)%6,.57+.1*i,-delay-.39-i*.38,i+row*10)
+        }
       }
     },
     stop(){cancelAnimationFrame(request)}

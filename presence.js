@@ -1,9 +1,10 @@
-// Public, ephemeral events. No user-supplied text, persistent IDs or retained messages.
-export function join(onCount,onBurst) {
+// Only short-lived game events on this public channel. No accounts, chat or retained messages.
+export function join(onCount,onEvent,snapshot) {
   const id=crypto.getRandomValues(new Uint32Array(2)).join('-')
   const topic='mewemew/happynewyear/2027/'+(location.hostname==='mewemew.github.io'?'sky':'preview')
   const peers=new Map()
-  let client, active=false, beat, reply, lastSend=0, lastBurst=0, lastRemote=0
+  let client, active=false, beat, reply, lastSend=0
+  const cooldown={fire:130, wish:1500, like:180}
   function status(){
     onCount(active?peers.size+1:1,active)
   }
@@ -13,34 +14,37 @@ export function join(onCount,onBurst) {
     lastSend=Date.now()
   }
   function receive(_,payload,packet){
-    if(!active||packet.retain||payload.length>180)return
+    if(!active||packet.retain||payload.length>650)return
     let msg
     try{msg=JSON.parse(payload.toString())}catch{return}
     if(!msg || typeof msg.id!=='string' || msg.id===id || !/^\d{1,10}-\d{1,10}$/.test(msg.id))return
-    const {type,x,y,color,seed}=msg
+    const {type}=msg
     if(type==='bye'){
       if(peers.delete(msg.id))status()
       return
     }
-    if(!['hello','here','fire'].includes(type))return
+    if(!['hello','here','fire','wish','like'].includes(type))return
     const now=Date.now()
     if(!peers.has(msg.id)){
       if(peers.size>=500)return
-      peers.set(msg.id,now)
+      peers.set(msg.id,{})
       status()
-    } else peers.set(msg.id,now)
+    }
+    const peer=peers.get(msg.id)
+    peer.seen=now
     if(type==='hello' && !reply){
       reply=setTimeout(()=>{
         reply=null
-        if(lastSend<=now)send('here')
-      },300+Math.random()*720)
+        if(lastSend<=now || snapshot().recent?.length)send('here',snapshot())
+      },260+Math.random()*570)
     }
-    if(type==='fire' && now-lastRemote>140 &&
-       Number.isFinite(x)&&x>=0&&x<=1&&Number.isFinite(y)&&y>=0&&y<=.72&&
-       Number.isInteger(color)&&color>=0&&color<6&&Number.isSafeInteger(seed)){
-      lastRemote=now
-      onBurst(x,y,color,seed)
+    if(type==='hello'||type==='here'){
+      onEvent(msg,false)
+      return
     }
+    if(now-(peer[type]||0)<cooldown[type])return
+    peer[type]=now
+    onEvent(msg,false)
   }
   function clear(){
     active=false
@@ -65,13 +69,13 @@ export function join(onCount,onBurst) {
         if(err||granted?.[0]?.qos!==0){clear();return}
         active=true
         status()
-        send('hello')
+        send('hello',snapshot())
         clearInterval(beat)
         beat=setInterval(()=>{
           const now=Date.now()
-          for(let [key,seen] of peers)if(now-seen>20000)peers.delete(key)
+          for(let [key,peer] of peers)if(now-peer.seen>20000)peers.delete(key)
           status()
-          send('here')
+          send('here',snapshot())
         },8000)
       })
     })
@@ -90,9 +94,8 @@ export function join(onCount,onBurst) {
   window.addEventListener('online',connect)
   window.addEventListener('offline',disconnect)
   connect()
-  return function launch(x,y,color,seed){
-    if(Date.now()-lastBurst<250)return
-    lastBurst=Date.now()
-    send('fire',{x,y,color,seed})
+  return function emit(type,data){
+    onEvent({id,type,...data},true)
+    send(type,data)
   }
 }

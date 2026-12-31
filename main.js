@@ -1,7 +1,7 @@
 import {world} from './world.js'
 import {drawTitle} from './greeting.js'
-import {show} from './fireworks.js'
-import {join} from './presence.js'
+import {show} from './fireworks.js?v=2'
+import {party} from './party.js?v=2'
 
 const $=id=>document.getElementById(id)
 const sky=$('sky')
@@ -20,26 +20,12 @@ drawTitle($('greeting'))
 resize()
 window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(resize,100)})
 reduced.addEventListener('change',resize)
-const broadcast=join((n,online)=>{
+party(()=>scene,reduced,(n,online)=>{
   count=n
   $('count').textContent=online?n+' 人在线':'单人模式'
   $('count').parentElement.classList.toggle('live',online)
   scene.update(n)
-},(...args)=>{if(!reduced.matches)scene.burst(...args)})
-
-function launch(x,y){
-  const color=Math.floor(Math.random()*6), seed=Math.floor(Math.random()*1e7)
-  scene.burst(x,y,color,seed)
-  broadcast(x,y,color,seed)
-}
-sky.addEventListener('pointerdown',e=>{
-  if(e.button!==0)return
-  launch(e.clientX/innerWidth, Math.max(.065,Math.min(.67,e.clientY/innerHeight)))
-})
-$('launch').onclick=()=>{
-  const x=Math.random()*.19+(Math.random()<.5?.065:.735)
-  launch(x,innerWidth<innerHeight?(Math.random()<.5?.18:.55):.18+Math.random()*.35)
-}
+},toast)
 
 function toast(text){
   $('toast').textContent=text
@@ -58,7 +44,7 @@ $('share').onclick=async()=>{
   }catch(err){
     if(err.name==='AbortError')return
     $('url').value=url
-    document.querySelector('dialog').showModal()
+    $('copy').showModal()
     $('url').select()
   }
 }
