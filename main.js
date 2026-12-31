@@ -1,7 +1,7 @@
 import {world} from './world.js?v=3'
 import {drawTitle} from './greeting.js'
 import {show} from './fireworks.js?v=3'
-import {party} from './party.js?v=2'
+import {party} from './party.js?v=4'
 
 const $=id=>document.getElementById(id)
 const sky=$('sky')

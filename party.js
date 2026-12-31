@@ -1,11 +1,10 @@
-import {join} from './presence.js?v=2'
+import {join} from './presence.js?v=4'
+import {createBoard} from './board.js'
 import {createRelay} from './relay.js'
 import {drawSky,validPath} from './drawing.js'
 
 const $=id=>document.getElementById(id)
 const wishes=['平安喜乐','一夜暴富','万事胜意','身体健康','好运连连','早日脱单','心想事成','前程似锦']
-const heart='<svg viewBox="0 0 13 11" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 0h4v1h1v1h1V1h1V0h4v1h1v4h-1v1h-1v1h-1v1H9v1H8v1H7v1H6v-1H5V9H4V8H3V7H2V6H1V5H0V1h1z"/></svg>'
-
 export function party(scene,reduced,onCount,toast){
   const relay=createRelay()
   const lamps=new Map()
@@ -14,25 +13,13 @@ export function party(scene,reduced,onCount,toast){
   const emit=join((n,online)=>{
     if(!online)relay.reset()
     onCount(n,online)
-  },receive,()=>relay.snapshot(Date.now()))
+  },receive,()=>relay.snapshot(Date.now()),createBoard(reduced,toast))
 
   function receive(msg,local){
     const now=Date.now()
     if(msg.type==='wish'){
       if(Number.isInteger(msg.choice)&&wishes[msg.choice]&&Number.isSafeInteger(msg.key))
-        floatWish(msg.id+'-'+msg.key,msg.choice,msg.key,local)
-    }else if(msg.type==='like'){
-      const lamp=lamps.get(msg.target)
-      if(!lamp||lamp.likes.has(msg.id)||lamp.likes.size>=500)return
-      lamp.likes.add(msg.id)
-      lamp.node.querySelector('b').innerHTML=heart+lamp.likes.size
-      if(local)lamp.node.setAttribute('aria-pressed','true')
-      const pop=document.createElement('div')
-      pop.className='like'
-      pop.innerHTML=heart
-      lamp.node.append(pop)
-      setTimeout(()=>pop.remove(),1150)
-      if(!local && lamp.local && lamp.likes.size===1)toast('有人为你的许愿灯送了爱心！')
+        floatWish(msg.id+'-'+msg.key,msg.choice,msg.key)
     }else if(msg.type==='fire'){
       const {x,y,color,seed,path}=msg
       if(!Number.isFinite(x)||x<0||x>1||!Number.isFinite(y)||y<0||y>.72||
@@ -71,7 +58,7 @@ export function party(scene,reduced,onCount,toast){
     }
     $('choices').append(button)
   })
-  function floatWish(key,choice,seed,local){
+  function floatWish(key,choice,seed){
     if(lamps.has(key))return
     const lanes=innerWidth<630?[17,50,83]:[10,26,50,74,90]
     const max=lanes.length*(reduced.matches?1:2)
@@ -80,22 +67,16 @@ export function party(scene,reduced,onCount,toast){
     let index=Math.abs(seed)%lanes.length
     while(recent.has(lanes[index]))index=(index+1)%lanes.length
     const lane=lanes[index]
-    const node=document.createElement('button')
+    const node=document.createElement('div')
     node.className='lamp'
     if(lane===50)node.classList.add('middle')
-    node.setAttribute('aria-label',wishes[choice]+'，送爱心')
-    node.setAttribute('aria-pressed','false')
     node.style.setProperty('--x',lane+'%')
-    node.innerHTML='<img src="./lantern.svg" alt=""><span>'+wishes[choice]+'</span><b>'+heart+'0</b>'
-    const likes=new Set()
-    node.onclick=()=>{
-      if(node.getAttribute('aria-pressed')==='false')emit('like',{target:key})
-    }
+    node.innerHTML='<img src="./lantern.svg" alt=""><span>'+wishes[choice]+'</span>'
     function remove(){
       node.remove()
       lamps.delete(key)
     }
-    lamps.set(key,{node,likes,lane,local,remove})
+    lamps.set(key,{lane,remove})
     $('lanterns').append(node)
     setTimeout(remove,14000)
   }

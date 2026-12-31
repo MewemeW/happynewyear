@@ -1,10 +1,11 @@
-// Only short-lived game events on this public channel. No accounts, chat or retained messages.
-export function join(onCount,onEvent,snapshot) {
+// Only short-lived game events on this public channel. The public message board uses separate retained topics.
+export function join(onCount,onEvent,snapshot,board) {
   const id=crypto.getRandomValues(new Uint32Array(2)).join('-')
   const topic='mewemew/happynewyear/2027/'+(location.hostname==='mewemew.github.io'?'sky':'preview')
+  board.start(topic+'/notes/')
   const peers=new Map()
   let client, active=false, beat, reply, lastSend=0
-  const cooldown={fire:130, wish:1500, like:180}
+  const cooldown={fire:130, wish:1500}
   function status(){
     onCount(active?peers.size+1:1,active)
   }
@@ -13,7 +14,8 @@ export function join(onCount,onEvent,snapshot) {
     client.publish(topic,JSON.stringify({id,type,...data}))
     lastSend=Date.now()
   }
-  function receive(_,payload,packet){
+  function receive(channel,payload,packet){
+    if(channel!==topic)return
     if(!active||packet.retain||payload.length>650)return
     let msg
     try{msg=JSON.parse(payload.toString())}catch{return}
@@ -23,7 +25,7 @@ export function join(onCount,onEvent,snapshot) {
       if(peers.delete(msg.id))status()
       return
     }
-    if(!['hello','here','fire','wish','like'].includes(type))return
+    if(!['hello','here','fire','wish'].includes(type))return
     const now=Date.now()
     if(!peers.has(msg.id)){
       if(peers.size>=500)return
@@ -64,6 +66,7 @@ export function join(onCount,onEvent,snapshot) {
     })
     client=socket
     socket.on('connect',()=>{
+      if(client!==socket)return
       socket.subscribe(topic,(err,granted)=>{
         if(client!==socket)return
         if(err||granted?.[0]?.qos!==0){clear();return}
