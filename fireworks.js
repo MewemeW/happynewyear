@@ -1,4 +1,4 @@
-import { random, glow, spark } from './world.js'
+import { random, glow, spark } from './world.js?v=3'
 
 const colors=[
   ['#ff296d','#ff6999','#ffd2b3'], ['#f96c20','#ffbe39','#fff3a6'],
@@ -11,7 +11,7 @@ export function intensity(count) {
   return {interval:0.88/(1+level*.35), volley:1+Math.floor(level/2),
     lanterns:3+Math.round(3*level), rays:Math.round(42+level*4)}
 }
-export function show(canvas,paint,play,reduced){
+export function show(canvas,{paint,cats},play,reduced){
   const c=canvas.getContext('2d'), w=canvas.width, h=canvas.height
   const portrait=w<h
   const bursts=[], lanterns=[]
@@ -163,7 +163,7 @@ export function show(canvas,paint,play,reduced){
       if(!reduced&&time>=next)automatic()
     }
     previous=now
-    paint(c,time)
+    paint(c,reduced?0:time)
     drawLanterns()
     for(let i=bursts.length-1;i>=0;i--){
       const burst=bursts[i]
@@ -178,6 +178,7 @@ export function show(canvas,paint,play,reduced){
   return {
     update(count){mode=intensity(count)},
     burst(x,y,color,seed){
+      if(!reduced)cats.react(x,time)
       fire(x,y,color,1.16,-.58,seed)
       if(reduced){
         until=time+3.9
@@ -185,6 +186,7 @@ export function show(canvas,paint,play,reduced){
       }
     },
     finale(){
+      cats.wave(time)
       bursts.length=0
       next=time+5.65
       for(let row=0;row<3;row++){

@@ -1,6 +1,6 @@
-import {world} from './world.js'
+import {world} from './world.js?v=3'
 import {drawTitle} from './greeting.js'
-import {show} from './fireworks.js?v=2'
+import {show} from './fireworks.js?v=3'
 import {party} from './party.js?v=2'
 
 const $=id=>document.getElementById(id)
@@ -13,7 +13,9 @@ function resize(){
   const size=Math.max(1.6,Math.min(innerHeight/322,innerWidth/201),innerWidth/880)
   sky.width=Math.round(innerWidth/size)
   sky.height=Math.round(innerHeight/size)
-  scene=show(sky,world(sky.width,sky.height),boom,reduced.matches)
+  const bar=document.querySelector('.actions').getBoundingClientRect()
+  const controls={left:bar.left*sky.width/innerWidth,top:bar.top*sky.height/innerHeight}
+  scene=show(sky,world(sky.width,sky.height,controls),boom,reduced.matches)
   scene.update(count)
 }
 drawTitle($('greeting'))

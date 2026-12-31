@@ -1,3 +1,5 @@
+import {rooftopCats} from './cats.js'
+
 export function random(seed){
   return ()=> (seed = (Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
 }
@@ -27,7 +29,7 @@ export function spark(c,x,y,s,color) {
   c.fillStyle='#fffce2'
   c.fillRect(x,y,1,1)
 }
-export function world(w,h) {
+export function world(w,h,controls) {
   const rand=random(2027), n=max=>Math.floor(rand()*max)
   const horizon=Math.round(.759*h), portrait=w<h, scale=Math.min(h/310,w/365)
   const bg=layer(w,h), fg=layer(w,h), lights=[], ripples=[], stars=[]
@@ -171,65 +173,14 @@ export function world(w,h) {
       }
     }
   }
-  const edge=Math.floor(w*(portrait?.35:.27)), base=Math.floor(h*(portrait?.815:.9))
-  roof(-5,base,edge+5,0)
-  roof(edge,base,w-edge,.52)
-  roof(Math.floor(w*.58),h,Math.ceil(w*.43),-.36*h/w)
-  function cat(x,y,dark){
-    const fur=dark?'#28203f':'#ffe4c4', shadow=dark?'#17142c':'#dda18d'
-    const rim=dark?'#ad657d':'#fff7d7',scarf=dark?'#ffaf37':'#f4433d'
-    const rows=[
-      '  r             r  ',
-      '  rr           rr  ',
-      '  rfr         rfr  ',
-      '  rffrrrrrrrrrffr  ',
-      '  rfffffffffffffr  ',
-      ' rfffffffffffffffr ',
-      ' rfffffffffffffffr ',
-      'rfffffffffffffffffr',
-      'rfffffffffffffffffr',
-      'sfffffffffffffffffs',
-      ' sfffffffffffffffs ',
-      '  ssfffffffffffss  ',
-      '   aaaaaaaaaaaaa   ',
-      '    aaaaaaaaaaa    ',
-      '    rfffffffffs    ',
-      '   rfffffffffffs   ',
-      '   rfffffffffffs   ',
-      '  rfffffffffffffs  ',
-      '  rfffffffffffffs  ',
-      '  sfffffffffffffs  ',
-      '  ssfffffffffffss  ',
-      '   sssssssssssss   ']
-    c.save()
-    c.translate(x,y)
-    c.scale(dark?-1:1,1)
-    const colors={r:rim,s:shadow,f:fur,a:scarf}
-    for(let pass=0;pass<2;pass++)rows.forEach((row,j)=>[...row].forEach((p,i)=>{
-      if(p===' ')return
-      if(!pass)rect(i-10,j-23,3,3,'#100d23')
-      else rect(i-9,j-22,1,1,colors[p])
-    }))
-    if(!dark){
-      for(let i=0;i<3;i++)rect(-4+i*3,-18,2,i===1?4:3,'#f5aa67')
-      rect(-7,-9,3,5,'#d93241')
-      rect(-8,-6,3,3,'#ec3737')
-    }
-    for(let k=0;k<15;k++){
-      let top=Math.round(Math.sin(k*.34)*2)
-      rect(-6-k,top-3,2,4,'#0e0a20')
-      rect(-6-k,top-2,2,2,k%6<3 && !dark?'#f5aa67':fur)
-    }
-    c.restore()
-  }
-  const zoom=portrait?1:1.25
-  c=layer(64,26)
-  c.translate(32,22)
-  cat(-10,0,false)
-  cat(10,0,true)
-  fg.imageSmoothingEnabled=false
-  fg.drawImage(c.canvas,Math.floor(edge*.61-32*zoom),base-Math.round(22*zoom)-1,64*zoom,Math.round(26*zoom))
-  c=fg
+  const cats=rooftopCats(w,h,controls)
+  const {base,leftEdge,rightEdge}=cats
+  roof(0,base,leftEdge,0)
+  roof(leftEdge,base,Math.ceil((h-base)/.52),.52)
+  const slope=Math.max(.34,(h-base)/((rightEdge-leftEdge)*.46))
+  const run=Math.floor((h-base)/slope)
+  roof(rightEdge-run,base+Math.round(run*slope),run,-slope)
+  roof(rightEdge,base,w-rightEdge,0)
   // Lanterns strung from the right, above the near roof.
   function lantern(x,y,size){
     c.save()
@@ -263,7 +214,7 @@ export function world(w,h) {
     rect(x,line(d),1,14*s,'#160f28')
     lantern(x,line(d)+Math.round(16*s),s)
   }
-  return function paint(ctx,t){
+  function paint(ctx,t){
     ctx.drawImage(bg.canvas,0,0)
     for(let [x,y,p,s] of stars) {
       ctx.globalAlpha=.6+.4*Math.sin(t*1.7+p)
@@ -283,5 +234,7 @@ export function world(w,h) {
     }
     ctx.globalAlpha=1
     ctx.drawImage(fg.canvas,0,0)
+    cats.paint(ctx,t)
   }
+  return {paint,cats}
 }
